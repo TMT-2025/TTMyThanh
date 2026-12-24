@@ -1075,7 +1075,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const html = `
             <p class="center-text">ĐẠI ĐẠO TAM KỲ PHỔ ĐỘ</p>
-            <p class="center-text">Đệ Bá Nhứt Niên</p>
+            <p class="center-text">Đệ Nhứt Bá Nhị Niên</p>
             <p class="center-text">TAM GIÁO QUI NGUYÊN, NGŨ CHI HIỆP NHỨT</p>
             <p class="center-text" style="font-weight: bold; margin-top: 1.5rem;">THỜI DUY</p>
             <p>Thiên vận <span class="highlight-val">${lYearVal.toUpperCase()}</span> niên <span class="highlight-val">${monthSino.toUpperCase()}</span>, <span class="highlight-val">${daySino.toUpperCase()}</span> Ngọ thời. Hiện tại Việt Nam Quốc, Bến Tre Tỉnh, <span class="highlight-val">${cungXaName.toUpperCase()}</span> ${cungXaType}, Cư trụ <span class="highlight-val">${noiCung.toUpperCase()}</span> Chi Trung.</p>
