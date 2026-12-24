@@ -599,11 +599,31 @@ document.addEventListener("DOMContentLoaded", () => {
         return { year, monthSino, daySino };
     }
 
-    // Export Sớ Cầu Siêu handler
-    btnExportCauSieu.addEventListener("click", () => {
+    async function saveDocxToArchive(endpoint, postData) {
+        loadingOverlay.classList.remove("hidden");
+        try {
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(postData)
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                alert(result.error || "Lưu file thất bại!");
+                return;
+            }
+            alert(`Đã lưu thành công vào thư mục Luu_tru:\n${result.filename}`);
+        } catch (err) {
+            alert("Lỗi kết nối khi lưu file: " + err.message);
+        } finally {
+            loadingOverlay.classList.add("hidden");
+        }
+    }
+
+    function buildCauSieuPostData() {
         if (!currentCalculation) {
             alert("Vui lòng thực hiện tính toán lịch trước!");
-            return;
+            return null;
         }
 
         const selectedEvent = soTuanCuuSelect.value;
@@ -613,7 +633,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const cungDateInfo = getCungDateSinoInfo(selectedEvent);
         if (!cungDateInfo) {
             alert("Không tìm thấy ngày cúng hợp lệ cho tuần cửu đã chọn!");
-            return;
+            return null;
         }
         const { year, monthSino, daySino } = cungDateInfo;
         const { tuanCuuSino, filenameSuffix } = getTuanCuuSinoInfo(selectedEvent);
@@ -637,12 +657,9 @@ document.addEventListener("DOMContentLoaded", () => {
             val7 = ` ………………..${nameVal}`;
         }
 
-
-
         const val8 = nameVal;
         const val9 = toSinoVietnamese(currentAge);
 
-        // Birthplace details
         const huyenSelected = noiSinhHuyenSelect.value;
         const xaSelected = noiSinhXaSelect.value;
 
@@ -669,7 +686,6 @@ document.addEventListener("DOMContentLoaded", () => {
             xaType = "thị trấn";
         }
 
-        // Cúng location commune details after merger
         const cungXaSelected = soCungXaSelect.value;
         let cungXaName = cungXaSelected;
         let cungXaType = "xã";
@@ -681,7 +697,6 @@ document.addEventListener("DOMContentLoaded", () => {
             cungXaType = "phường";
         }
 
-        // Time of death Sino calculations
         const lMonthVal = parseInt(thangAlSelect.value);
         let val14 = LUNAR_MONTH_NUM_SINO_MAP[lMonthVal] || lMonthVal;
         if (nhuanCheckbox.checked) {
@@ -695,7 +710,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const val16 = gioMatSelect.value;
         const val13 = currentCalculation.lunarYearCanChi;
 
-        const postData = {
+        return {
             val1: year,
             val2: monthSino,
             val3: daySino,
@@ -717,28 +732,40 @@ document.addEventListener("DOMContentLoaded", () => {
             val16: val16,
             filename: `Sớ cầu siêu ${filenameSuffix}`
         };
+    }
+
+    // Export Sớ Cầu Siêu handler
+    btnExportCauSieu.addEventListener("click", () => {
+        const postData = buildCauSieuPostData();
+        if (!postData) return;
 
         loadingOverlay.classList.remove("hidden");
-
         submitFormDownload("/generate_causieu", postData);
-
         setTimeout(() => {
             loadingOverlay.classList.add("hidden");
         }, 1500);
     });
 
-    // Export Linh Vị handler
-    const btnExportLinhVi = document.getElementById("btn-export-linhvi");
-    btnExportLinhVi.addEventListener("click", () => {
+    // Save Sớ Cầu Siêu to Luu_tru handler
+    const btnSaveCauSieu = document.getElementById("btn-save-causieu");
+    if (btnSaveCauSieu) {
+        btnSaveCauSieu.addEventListener("click", () => {
+            const postData = buildCauSieuPostData();
+            if (!postData) return;
+            saveDocxToArchive("/save_causieu", postData);
+        });
+    }
+
+    function buildLinhViPostData() {
         if (!hoTenInput.value.trim()) {
             alert("Vui lòng nhập họ tên người mất!");
             hoTenInput.focus();
-            return;
+            return null;
         }
 
         if (!currentCalculation) {
             alert("Vui lòng thực hiện tính toán lịch trước!");
-            return;
+            return null;
         }
 
         const nameVal = hoTenInput.value.trim();
@@ -915,7 +942,7 @@ document.addEventListener("DOMContentLoaded", () => {
             val15b = "";
         }
 
-        const postData = {
+        return {
             gioiTinh: gioiTinh,
             val1a: val1a,
             val1b: val1b,
@@ -942,15 +969,30 @@ document.addEventListener("DOMContentLoaded", () => {
             val15a: val15a,
             val15b: val15b
         };
+    }
+
+    // Export Linh Vị handler
+    const btnExportLinhVi = document.getElementById("btn-export-linhvi");
+    btnExportLinhVi.addEventListener("click", () => {
+        const postData = buildLinhViPostData();
+        if (!postData) return;
 
         loadingOverlay.classList.remove("hidden");
-
         submitFormDownload("/generate_linhvi", postData);
-
         setTimeout(() => {
             loadingOverlay.classList.add("hidden");
         }, 1500);
     });
+
+    // Save Linh Vị to Luu_tru handler
+    const btnSaveLinhVi = document.getElementById("btn-save-linhvi");
+    if (btnSaveLinhVi) {
+        btnSaveLinhVi.addEventListener("click", () => {
+            const postData = buildLinhViPostData();
+            if (!postData) return;
+            saveDocxToArchive("/save_linhvi", postData);
+        });
+    }
 
     // Render Sớ Cầu Siêu HTML Preview
     function renderCauSieuPreview() {
