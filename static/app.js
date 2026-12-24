@@ -449,6 +449,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     noiSinhXaSelect.addEventListener("change", runRecalculation);
     soCungXaSelect.addEventListener("change", runRecalculation);
+    soTuanCuuSelect.addEventListener("change", renderCauSieuPreview);
 
     // Link Nơi cúng cửu and Bàn cúng
     noiCungSelect.addEventListener("change", () => {
@@ -457,6 +458,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } else if (noiCungSelect.value === "Gia Đường") {
             banCungSelect.value = "Thiên Bàn";
         }
+        renderCauSieuPreview();
     });
 
     banCungSelect.addEventListener("change", () => {
@@ -465,6 +467,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } else if (banCungSelect.value === "Thiên Bàn") {
             noiCungSelect.value = "Gia Đường";
         }
+        renderCauSieuPreview();
     });
 
     // Form submission helper for dynamic file downloads (fully compatible with mobile WebViews/Zalo/FB)
@@ -531,6 +534,71 @@ document.addEventListener("DOMContentLoaded", () => {
         }, 1500);
     });
 
+    const LUNAR_MONTH_SINO_MAP = {
+        1: "Chánh ngoạt", 2: "Nhị ngoạt", 3: "Tam ngoạt", 4: "Tứ ngoạt", 5: "Ngũ ngoạt", 6: "Lục ngoạt",
+        7: "Thất ngoạt", 8: "Bát ngoạt", 9: "Cửu ngoạt", 10: "Thập ngoạt", 11: "Thập Nhứt ngoạt", 12: "Thập Nhị ngoạt"
+    };
+
+    const LUNAR_MONTH_NUM_SINO_MAP = {
+        1: "Chánh", 2: "Nhị", 3: "Tam", 4: "Tứ", 5: "Ngũ", 6: "Lục",
+        7: "Thất", 8: "Bát", 9: "Cửu", 10: "Thập", 11: "Thập Nhứt", 12: "Thập Nhị"
+    };
+
+    const LUNAR_DAY_SINO_MAP = {
+        1: "sơ nhất nhựt", 2: "sơ nhị nhựt", 3: "sơ tam nhựt", 4: "sơ tứ nhựt", 5: "sơ ngũ nhựt",
+        6: "sơ lục nhựt", 7: "sơ thất nhựt", 8: "sơ bát nhựt", 9: "sơ cửu nhựt", 10: "Thập nhựt",
+        11: "Thập nhứt nhựt", 12: "Thập nhị nhựt", 13: "Thập tam nhựt", 14: "Thập tứ nhựt", 15: "Thập ngũ nhựt",
+        16: "Thập lục nhựt", 17: "Thập thất nhựt", 18: "Thập bát nhựt", 19: "Thập cửu nhựt", 20: "Nhị thập nhựt",
+        21: "Nhị thập nhứt nhựt", 22: "Nhị thập nhị nhựt", 23: "Nhị thập tam nhựt", 24: "Nhị thập  tứ nhựt", 25: "Nhị thập ngũ nhựt",
+        26: "Nhị thập lục nhựt", 27: "Nhị thập thất nhựt", 28: "Nhị thập bát nhựt", 29: "Nhị thập cửu nhựt", 30: "Tam thập nhựt"
+    };
+
+    const TUAN_CUU_SINO_MAP = [
+        ["Nhứt cửu", "Nhứt cửu", "nhứt cửu"],
+        ["Nhị cửu", "Nhị cửu", "nhị cửu"],
+        ["Tam cửu", "Tam cửu", "tam cửu"],
+        ["Tứ cửu", "Tứ cửu", "tứ cửu"],
+        ["Ngũ cửu", "Ngũ cửu", "ngũ cửu"],
+        ["Lục cửu", "Lục cửu", "lục cửu"],
+        ["Thất cửu", "Thất cửu", "thất cửu"],
+        ["Bát cửu", "Bát cửu", "bát cửu"],
+        ["Cửu cửu", "Chung cửu", "chung cửu"],
+        ["Tiểu tường", "Tiểu tường", "Tiểu tường"],
+        ["Đại tường", "Đại tường", "Đại tường"]
+    ];
+
+    function getTuanCuuSinoInfo(selectedEvent) {
+        for (const [key, sino, suffix] of TUAN_CUU_SINO_MAP) {
+            if (selectedEvent && selectedEvent.includes(key)) {
+                return { tuanCuuSino: sino, filenameSuffix: suffix };
+            }
+        }
+        return { tuanCuuSino: selectedEvent || "Nhứt cửu", filenameSuffix: "tuần cửu" };
+    }
+
+    function getCungDateSinoInfo(selectedEvent) {
+        if (!currentCalculation || !currentCalculation.table) return null;
+        const row = currentCalculation.table.find(
+            item => item.event.startsWith(selectedEvent) || item.event.includes(selectedEvent)
+        );
+        if (!row) return null;
+        const parts = row.dateAl.split('/');
+        if (parts.length < 3) return null;
+
+        const day = parseInt(parts[0]);
+        const month = parseInt(parts[1]);
+        const rest = parts[2];
+        const leap = rest.includes('(Nhuận)');
+        const year = rest.replace('(Nhuận)', '').trim();
+
+        const daySino = LUNAR_DAY_SINO_MAP[day] || `${day} nhựt`;
+        let monthSino = LUNAR_MONTH_SINO_MAP[month] || `${month} ngoạt`;
+        if (leap) {
+            monthSino = "Nhuận " + monthSino;
+        }
+        return { year, monthSino, daySino };
+    }
+
     // Export Sớ Cầu Siêu handler
     btnExportCauSieu.addEventListener("click", () => {
         if (!currentCalculation) {
@@ -542,85 +610,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const noiCung = noiCungSelect.value;
         const banCung = banCungSelect.value;
 
-        // Find cúng date from calculated table
-        const row = currentCalculation.table.find(item => item.event.startsWith(selectedEvent) || item.event.includes(selectedEvent));
-        if (!row) {
-            alert("Không tìm thấy ngày cúng cho tuần cửu đã chọn!");
+        const cungDateInfo = getCungDateSinoInfo(selectedEvent);
+        if (!cungDateInfo) {
+            alert("Không tìm thấy ngày cúng hợp lệ cho tuần cửu đã chọn!");
             return;
         }
-
-        // Parse dateAl string
-        const parts = row.dateAl.split('/');
-        if (parts.length < 3) {
-            alert("Ngày âm lịch cúng không hợp lệ!");
-            return;
-        }
-
-        const day = parseInt(parts[0]);
-        const month = parseInt(parts[1]);
-        const rest = parts[2];
-        const leap = rest.includes('(Nhuận)');
-        const year = rest.replace('(Nhuận)', '').trim();
-
-        // Translate to Sino-Vietnamese
-        const LUNAR_MONTH_SINO = {
-            1: "Chánh ngoạt", 2: "Nhị ngoạt", 3: "Tam ngoạt", 4: "Tứ ngoạt", 5: "Ngũ ngoạt", 6: "Lục ngoạt",
-            7: "Thất ngoạt", 8: "Bát ngoạt", 9: "Cửu ngoạt", 10: "Thập ngoạt", 11: "Thập Nhứt ngoạt", 12: "Thập Nhị ngoạt"
-        };
-
-        const LUNAR_DAY_SINO = {
-            1: "sơ nhất nhựt", 2: "sơ nhị nhựt", 3: "sơ tam nhựt", 4: "sơ tứ nhựt", 5: "sơ ngũ nhựt",
-            6: "sơ lục nhựt", 7: "sơ thất nhựt", 8: "sơ bát nhựt", 9: "sơ cửu nhựt", 10: "Thập nhựt",
-            11: "Thập nhứt nhựt", 12: "Thập nhị nhựt", 13: "Thập tam nhựt", 14: "Thập tứ nhựt", 15: "Thập ngũ nhựt",
-            16: "Thập lục nhựt", 17: "Thập thất nhựt", 18: "Thập bát nhựt", 19: "Thập cửu nhựt", 20: "Nhị thập nhựt",
-            21: "Nhị thập nhứt nhựt", 22: "Nhị thập nhị nhựt", 23: "Nhị thập tam nhựt", 24: "Nhị thập  tứ nhựt", 25: "Nhị thập ngũ nhựt",
-            26: "Nhị thập lục nhựt", 27: "Nhị thập thất nhựt", 28: "Nhị thập bát nhựt", 29: "Nhị thập cửu nhựt", 30: "Tam thập nhựt"
-        };
-
-        const daySino = LUNAR_DAY_SINO[day] || `${day} nhựt`;
-        let monthSino = LUNAR_MONTH_SINO[month] || `${month} ngoạt`;
-        if (leap) {
-            monthSino = "Nhuận " + monthSino;
-        }
-
-        // Determine value for (6) and filename suffix
-        let tuanCuuSino = "";
-        let filenameSuffix = "";
-
-        if (selectedEvent.includes("Nhứt cửu")) {
-            tuanCuuSino = "Nhứt cửu";
-            filenameSuffix = "nhứt cửu";
-        } else if (selectedEvent.includes("Nhị cửu")) {
-            tuanCuuSino = "Nhị cửu";
-            filenameSuffix = "nhị cửu";
-        } else if (selectedEvent.includes("Tam cửu")) {
-            tuanCuuSino = "Tam cửu";
-            filenameSuffix = "tam cửu";
-        } else if (selectedEvent.includes("Tứ cửu")) {
-            tuanCuuSino = "Tứ cửu";
-            filenameSuffix = "tứ cửu";
-        } else if (selectedEvent.includes("Ngũ cửu")) {
-            tuanCuuSino = "Ngũ cửu";
-            filenameSuffix = "ngũ cửu";
-        } else if (selectedEvent.includes("Lục cửu")) {
-            tuanCuuSino = "Lục cửu";
-            filenameSuffix = "lục cửu";
-        } else if (selectedEvent.includes("Thất cửu")) {
-            tuanCuuSino = "Thất cửu";
-            filenameSuffix = "thất cửu";
-        } else if (selectedEvent.includes("Bát cửu")) {
-            tuanCuuSino = "Bát cửu";
-            filenameSuffix = "bát cửu";
-        } else if (selectedEvent.includes("Cửu cửu")) {
-            tuanCuuSino = "Chung cửu";
-            filenameSuffix = "chung cửu";
-        } else if (selectedEvent.includes("Tiểu tường")) {
-            tuanCuuSino = "Tiểu tường";
-            filenameSuffix = "Tiểu tường";
-        } else if (selectedEvent.includes("Đại tường")) {
-            tuanCuuSino = "Đại tường";
-            filenameSuffix = "Đại tường";
-        }
+        const { year, monthSino, daySino } = cungDateInfo;
+        const { tuanCuuSino, filenameSuffix } = getTuanCuuSinoInfo(selectedEvent);
 
         const nameVal = hoTenInput.value.trim() || "Chưa nhập họ tên";
         const phamDao = phamDaoSelect.value;
@@ -687,17 +683,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // Time of death Sino calculations
         const lMonthVal = parseInt(thangAlSelect.value);
-        const LUNAR_MONTH_NUM_SINO = {
-            1: "Chánh", 2: "Nhị", 3: "Tam", 4: "Tứ", 5: "Ngũ", 6: "Lục",
-            7: "Thất", 8: "Bát", 9: "Cửu", 10: "Thập", 11: "Thập Nhứt", 12: "Thập Nhị"
-        };
-        let val14 = LUNAR_MONTH_NUM_SINO[lMonthVal] || lMonthVal;
+        let val14 = LUNAR_MONTH_NUM_SINO_MAP[lMonthVal] || lMonthVal;
         if (nhuanCheckbox.checked) {
             val14 = "Nhuận " + val14;
         }
 
         const lDayVal = parseInt(ngayAlSelect.value);
-        const daySinoFull = LUNAR_DAY_SINO[lDayVal] || `${lDayVal} nhựt`;
+        const daySinoFull = LUNAR_DAY_SINO_MAP[lDayVal] || `${lDayVal} nhựt`;
         const val15 = daySinoFull.replace(/\s*nhựt\s*$/, "");
 
         const val16 = gioMatSelect.value;
@@ -970,32 +962,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const nameParts = nameVal.split(/\s+/);
         const lastName = nameParts[nameParts.length - 1] || "";
 
-        // (1) Year
-        const lYearVal = currentCalculation.lunarYearCanChi;
+        const selectedEvent = soTuanCuuSelect.value;
+        const cungDateInfo = getCungDateSinoInfo(selectedEvent);
 
-        // (2) Month
-        const lMonthVal = parseInt(thangAlSelect.value);
-        const LUNAR_MONTH_SINO = {
-            1: "Chánh ngoạt", 2: "Nhị ngoạt", 3: "Tam ngoạt", 4: "Tứ ngoạt", 5: "Ngũ ngoạt",
-            6: "Lục ngoạt", 7: "Thất ngoạt", 8: "Bát ngoạt", 9: "Cửu ngoạt", 10: "Thập ngoạt",
-            11: "Thập nhứt ngoạt", 12: "Nhứt thập nhị ngoạt"
-        };
-        let monthSino = LUNAR_MONTH_SINO[lMonthVal] || `${lMonthVal} ngoạt`;
-        if (nhuanCheckbox.checked) {
-            monthSino = "Nhuận " + monthSino;
-        }
-
-        // (3) Day
-        const lDayVal = parseInt(ngayAlSelect.value);
-        const LUNAR_DAY_SINO = {
-            1: "sơ nhất nhựt", 2: "sơ nhị nhựt", 3: "sơ tam nhựt", 4: "sơ tứ nhựt", 5: "sơ ngũ nhựt",
-            6: "sơ lục nhựt", 7: "sơ thất nhựt", 8: "sơ bát nhựt", 9: "sơ cửu nhựt", 10: "Thập nhựt",
-            11: "Thập nhứt nhựt", 12: "Thập nhị nhựt", 13: "Thập tam nhựt", 14: "Thập tứ nhựt", 15: "Thập ngũ nhựt",
-            16: "Thập lục nhựt", 17: "Thập thất nhựt", 18: "Thập bát nhựt", 19: "Thập cửu nhựt", 20: "Nhị thập nhựt",
-            21: "Nhị thập nhứt nhựt", 22: "Nhị thập nhị nhựt", 23: "Nhị thập tam nhựt", 24: "Nhị thập  tứ nhựt", 25: "Nhị thập ngũ nhựt",
-            26: "Nhị thập lục nhựt", 27: "Nhị thập thất nhựt", 28: "Nhị thập bát nhựt", 29: "Nhị thập cửu nhựt", 30: "Tam thập nhựt"
-        };
-        const daySino = LUNAR_DAY_SINO[lDayVal] || `${lDayVal} nhựt`;
+        // (1) Year, (2) Month, (3) Day of the selected Tuần cửu cúng date
+        const lYearVal = cungDateInfo ? cungDateInfo.year : currentCalculation.lunarYearCanChi;
+        const monthSino = cungDateInfo ? cungDateInfo.monthSino : "";
+        const daySino = cungDateInfo ? cungDateInfo.daySino : "";
 
         // (4) Nơi cúng
         const noiCung = noiCungSelect.value;
@@ -1004,9 +977,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const banCung = banCungSelect.value;
 
         // (6) Tuần cửu
-        const currentTuanCuuSelect = document.getElementById("tuanCuuSelect");
-        const val6Raw = currentTuanCuuSelect ? currentTuanCuuSelect.value : "Tam cửu";
-        const val6 = val6Raw.charAt(0).toUpperCase() + val6Raw.slice(1);
+        const { tuanCuuSino } = getTuanCuuSinoInfo(selectedEvent);
+        const val6 = tuanCuuSino.charAt(0).toUpperCase() + tuanCuuSino.slice(1);
 
         // (7) Phẩm đạo formatting
         let val7 = "";
@@ -1045,17 +1017,15 @@ document.addEventListener("DOMContentLoaded", () => {
         const deathYear = currentCalculation.lunarYearCanChi;
 
         // (14) Month of death Hán Việt
-        const deathMonthMap = {
-            1: "Chánh", 2: "Nhị", 3: "Tam", 4: "Tứ", 5: "Ngũ", 6: "Lục",
-            7: "Thất", 8: "Bát", 9: "Cửu", 10: "Thập", 11: "Thập nhứt", 12: "Thập nhị"
-        };
-        let deathMonth = deathMonthMap[lMonthVal] || String(lMonthVal);
+        const lMonthVal = parseInt(thangAlSelect.value);
+        let deathMonth = LUNAR_MONTH_NUM_SINO_MAP[lMonthVal] || String(lMonthVal);
         if (nhuanCheckbox.checked) {
             deathMonth = "Nhuận " + deathMonth;
         }
 
         // (15) Day of death Hán Việt
-        const daySinoFull = LUNAR_DAY_SINO[lDayVal] || `${lDayVal} nhựt`;
+        const lDayVal = parseInt(ngayAlSelect.value);
+        const daySinoFull = LUNAR_DAY_SINO_MAP[lDayVal] || `${lDayVal} nhựt`;
         const deathDay = daySinoFull.replace(/\s*nhựt\s*$/, "");
 
         // (16) Hour of death
